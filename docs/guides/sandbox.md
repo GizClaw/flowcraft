@@ -264,6 +264,41 @@ client changes — the tool set, the approval path and the confine see the inter
 see for a local backend. It reports what its server declared, which is what keeps
 `ValidateConfine` honest across the wire. See [sandbox-remote.md](sandbox-remote.md).
 
+### `floo`
+
+`sandbox/floo` runs commands in a [Floo](https://getfloo.com) sandbox, an
+isolated micro-VM reached through Floo's API, so nothing executes on the host.
+One runner owns one Floo sandbox, created on the first `Start` from the
+confine: the env allow-list and injected variables become the sandbox's
+environment, `deny_all` and `allow_list` egress become its outbound policy
+(enforced outside the machine), and the memory/cpu ceiling sizes the machine.
+It declares `EnvAllowList`, those two net modes, `MemoryCap`, `CPUCap`, and TTY
+sessions with `Resize`; signal delivery, `Watch` events, a disk cap, and
+filesystem bounds over host paths are not claimed, so a write-restricting
+confine is refused at construction. Files do not cross the boundary, as with
+`remote`: `WorkDir` is a path inside the sandbox image.
+
+Registration takes the settings struct, and the API key comes from the
+environment, never the deployment document:
+
+```go
+impls.Backend(deploy.BackendImpl("floo", floo.New).Enforcing(floo.Capabilities().Policy))
+```
+
+```yaml
+sandbox:
+  - name: floo
+    impl: floo
+    settings:
+      app: flowcraft # the Floo app sandboxes are created under
+```
+
+Set `FLOO_KEY` (or `FLOO_API_KEY`) to a Floo API key, and `FLOO_ORG_ID` when
+the key belongs to a person rather than one org. `settings` also takes
+`org_id`, `dockerfile` (the sandbox image; default is Floo's Debian slim
+Python image), `base_url`, and `lifetime_seconds`. See
+[docs.getfloo.com](https://docs.getfloo.com) for Floo sandboxes.
+
 ### Which shell
 
 `sandbox.DefaultShell(goos)` and `sandbox.ShellFor(name, path, args)` are the only place
